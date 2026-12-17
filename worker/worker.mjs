@@ -1,9 +1,9 @@
 /**
- * Nabokov v0.2: personal read-only Notion proxy.
+ * Nabokov v0.2: personal Notion proxy with create-only journal.
  * Required Cloudflare bindings:
  *   NOTION_TOKEN (secret), APP_ACCESS_KEY (secret, random >= 32 characters),
  *   NOTION_DATA_SOURCE_ID (text), ALLOWED_ORIGINS (comma-separated exact origins).
- * No write routes, no arbitrary URLs or data-source IDs from the client.
+ * Optional SYNC_JOURNAL (D1); only new pages in the configured data source. No update/delete.
  */
 const VERSION = '2026-12-01';
 const uuid = /^[0-9a-f]{8}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{12}$/i;
@@ -30,8 +30,8 @@ function json(out,status=200,origin=null,extra={}) {
   };
   if(origin) {
     headers['access-control-allow-origin']=origin;
-    headers['access-control-allow-methods']='GET, OPTIONS';
-    headers['access-control-allow-headers']='Authorization';
+    headers['access-control-allow-methods']='GET, POST, OPTIONS';
+    headers['access-control-allow-headers']='Authorization, Content-Type';
     headers['access-control-expose-headers']='Retry-After';
   }
   return new Response(JSON.stringify(out),{status,headers});
@@ -52,7 +52,7 @@ function transportReason(error) {
   return 'FETCH_FAILED';
 }
 async function notion(env,path,body) {
-  const stage=path.includes('/query')?'NOTES_QUERY':path.includes('/markdown')?'PAGE_MARKDOWN':path.startsWith('/pages/')?'PAGE_LOOKUP':'SCHEMA';
+  const stage=path==='/pages'&&body!==undefined?'PAGE_CREATE':path.includes('/query')?'NOTES_QUERY':path.includes('/markdown')?'PAGE_MARKDOWN':path.startsWith('/pages/')?'PAGE_LOOKUP':'SCHEMA';
   let response;
   try {
     response = await fetch('https://api.notion.com/v1'+path,{
@@ -101,6 +101,96 @@ function note(p) {
   };
 }
 
+class InputError extends Error {}
+function richText(s){
+  const chunks=[];let chunk='';
+  for(const char of s){if(chunk.length+char.length>1900){chunks.push({type:'text',text:{content:chunk}});chunk='';}chunk+=char;}
+  if(chunk)chunks.push({type:'text',text:{content:chunk}});
+  return chunks;
+}
+async function readCreateInput(request,sourceId){
+  const raw=await request.text();
+  if(raw.length>150000)throw new InputError('Auftrag zu groß.');
+  let x;try{x=JSON.parse(raw)}catch{throw new InputError('Ungültiger Auftrag.')}
+  if(!x||!uuid.test(x.jobId||'')||!sameId(x.sourceId,sourceId)||typeof x.title!=='string'||!x.title.trim()||x.title.length>2000||typeof x.body!=='string'||x.body.length>30000||!x.props||typeof x.props!=='object'||Array.isArray(x.props)||Object.keys(x.props).length>30)throw new InputError('Ungültige Auftragsdaten oder andere Sammlung.');
+  const props=Object.fromEntries(Object.entries(x.props).sort(([a],[b])=>a<b?-1:a>b?1:0));
+  for(const [name,v] of Object.entries(props))if(name.length>200||['__proto__','prototype','constructor'].includes(name)||typeof v!=='string'||v.length>2000)throw new InputError('Ungültige Metadaten.');
+  const bytes=new TextEncoder().encode(JSON.stringify([canonical(sourceId),x.title,x.body,props]));
+  const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');
+  return {id:canonical(x.jobId),source:canonical(sourceId),title:x.title,body:x.body,props,hash};
+}
+function createPayload(input,source){
+  const fields=source.properties||{};
+  const title=Object.entries(fields).find(([,p])=>p.type==='title')?.[1];
+  if(!title?.id)throw new InputError('Titelfeld fehlt.');
+  const values=Object.create(null);values[title.id]={title:richText(input.title)};
+  for(const [name,v] of Object.entries(input.props)){
+    if(v==='')continue;
+    const field=Object.hasOwn(fields,name)?fields[name]:null;
+    if(!field||!field.id||field.type==='title')throw new InputError('Metadaten passen nicht zur Sammlung.');
+    if(field.type==='rich_text')values[field.id]={rich_text:richText(v)};
+    else if(field.type==='select'||field.type==='status'){
+      const option=field[field.type]?.options?.find(o=>o.name===v);
+      if(!option?.id)throw new InputError('Auswahlwert existiert nicht im Notion-Schema.');
+      values[field.id]={[field.type]:{id:option.id}};
+    }else if(field.type==='date'){
+      if(!/^\d{4}-\d{2}-\d{2}$/.test(v)||!Number.isFinite(Date.parse(v))||new Date(v).toISOString().slice(0,10)!==v)throw new InputError('Ungültiges Datum.');
+      values[field.id]={date:{start:v}};
+    }else if(field.type==='number'){
+      if(!v.trim()||!Number.isFinite(Number(v)))throw new InputError('Ungültige Zahl.');
+      values[field.id]={number:Number(v)};
+    }else throw new InputError('Metadaten-Typ für neue Zettel noch nicht unterstützt.');
+  }
+  // Plain prose, not interpreted as Markdown or embedded HTML. Preserve newlines.
+  const children=input.body?[{object:'block',type:'paragraph',paragraph:{rich_text:richText(input.body)}}]:[];
+  return {parent:{type:'data_source_id',data_source_id:source.id},properties:values,children,notifications:{mode:'silent'}};
+}
+function receipt(row,input,cors){
+  if(row.payload_hash!==input.hash)return json({error:'Auftrag wurde nach dem Ablegen geändert.',jobState:'conflict'},409,cors);
+  if(row.state==='complete')return json({jobState:'complete',jobId:input.id,sourceId:input.source,pageId:row.page_id},200,cors);
+  if(row.state==='rejected')return json({error:'Notion hat den Auftrag abgelehnt. Lokale Kopie bleibt erhalten.',jobState:'rejected'},409,cors);
+  if(row.state==='submitting'||row.state==='uncertain')return json({error:'Erstellung nicht eindeutig bestätigt. Keine erneute Erstellung; Status später prüfen.',jobState:'uncertain'},409,cors);
+  return null; // Only a definitive rejection (e.g. 429) can be retried.
+}
+async function createNote(request,env,sourceId,cors){
+  let input;
+  try{input=await readCreateInput(request,sourceId)}catch(e){if(e instanceof InputError)return json({error:e.message,jobState:'not_submitted'},400,cors);throw e;}
+  const db=env.SYNC_JOURNAL;
+  const lookup=()=>db.prepare('SELECT payload_hash,state,page_id FROM sync_jobs WHERE source_id=? AND job_id=?').bind(input.source,input.id).first();
+  let row=await lookup();
+  if(row){const done=receipt(row,input,cors);if(done)return done;}
+  let payload;
+  try{
+    const source=await notion(env,'/data_sources/'+sourceId);
+    if(!sameId(source.id,sourceId))throw new InputError('Sammlung stimmt nicht überein.');
+    payload=createPayload(input,source);
+  }catch(e){if(e instanceof InputError)return json({error:e.message,jobState:'not_submitted'},400,cors);throw e;}
+  // Reserve atomically on D1 before making the only possible create request.
+  const reservation=row
+    ?await db.prepare("UPDATE sync_jobs SET state='submitting',updated_at=CURRENT_TIMESTAMP WHERE source_id=? AND job_id=? AND payload_hash=? AND state='retryable'").bind(input.source,input.id,input.hash).run()
+    :await db.prepare("INSERT OR IGNORE INTO sync_jobs (source_id,job_id,payload_hash,state) VALUES (?,?,?,'submitting')").bind(input.source,input.id,input.hash).run();
+  if(reservation.meta.changes!==1){
+    row=await lookup();
+    return row?(receipt(row,input,cors)||json({error:'Auftrag erneut prüfen.',jobState:'retryable'},409,cors)):json({error:'Journal nicht verfügbar.',jobState:'retryable'},503,cors);
+  }
+  const state=(value,pageId=null)=>db.prepare("UPDATE sync_jobs SET state=?,page_id=?,updated_at=CURRENT_TIMESTAMP WHERE source_id=? AND job_id=? AND state='submitting'").bind(value,pageId,input.source,input.id).run();
+  try{
+    const page=await notion(env,'/pages',payload);
+    if(!uuid.test(page.id||''))throw new Error('Unbekannte Create-Antwort');
+    const saved=await state('complete',page.id);
+    if(saved.meta.changes!==1)throw new Error('Quittung nicht gespeichert');
+    return json({jobState:'complete',jobId:input.id,sourceId:input.source,pageId:page.id},200,cors);
+  }catch(e){
+    // These explicit Notion responses mean the request was rejected, not a lost response.
+    const rejected=e instanceof NotionError&&[400,401,403,404,429].includes(e.status);
+    const next=rejected?(e.status===400?'rejected':'retryable'):'uncertain';
+    try{await state(next)}catch{return json({error:'Auftragsstatus unklar. Keine erneute Erstellung.',jobState:'uncertain'},503,cors);}
+    if(next==='retryable')return json({error:e.status===429?'Notion-Anfragelimit erreicht.':'Notion-Schreibzugriff prüfen.',jobState:'retryable',retryAfter:e.status===429?Math.min(3600,Math.max(1,Number(e.retryAfter)||60)):null},e.status===429?429:403,cors);
+    if(next==='rejected')return json({error:'Notion hat die neuen Zetteldaten abgelehnt.',jobState:'rejected'},400,cors);
+    return json({error:'Erstellung nicht eindeutig bestätigt. Keine erneute Erstellung.',jobState:'uncertain'},409,cors);
+  }
+}
+
 export default {
   async fetch(request,env) {
     const origin=request.headers.get('Origin');
@@ -110,19 +200,21 @@ export default {
     if(request.method==='OPTIONS') {
       if(!cors) return json({error:'Origin nicht freigegeben.'},403);
       return new Response(null,{status:204,headers:{
-        'access-control-allow-origin':cors,'access-control-allow-methods':'GET, OPTIONS',
-        'access-control-allow-headers':'Authorization','access-control-max-age':'600','vary':'Origin'
+        'access-control-allow-origin':cors,'access-control-allow-methods':'GET, POST, OPTIONS',
+        'access-control-allow-headers':'Authorization, Content-Type','access-control-max-age':'600','vary':'Origin'
       }});
     }
-    if(request.method!=='GET') return json({error:'Nur lesender Zugriff.'},405,cors,{'allow':'GET, OPTIONS'});
+    const path=new URL(request.url);
+    const creating=request.method==='POST'&&path.pathname==='/notes'&&!path.search&&!!env.SYNC_JOURNAL;
+    if(request.method!=='GET'&&!creating) return json({error:'Methode nicht freigegeben.'},405,cors,{'allow':'GET, OPTIONS'});
     if(!env.NOTION_TOKEN||!uuid.test(env.NOTION_DATA_SOURCE_ID||'')||!env.APP_ACCESS_KEY||env.APP_ACCESS_KEY.length<32||!allowed.length) {
       return json({error:'Worker noch nicht vollständig eingerichtet.'},503,cors);
     }
     const match=request.headers.get('Authorization')?.match(/^Bearer (.+)$/);
     if(!await matchesSecret(match?.[1],env.APP_ACCESS_KEY)) return json({error:'Ungültiger App-Zugangsschlüssel.'},401,cors);
-    const path=new URL(request.url);
     const sourceId=env.NOTION_DATA_SOURCE_ID;
     try {
+      if(creating)return await createNote(request,env,sourceId,cors);
       if(path.pathname==='/schema') {
         return json(schema(await notion(env,'/data_sources/'+sourceId)),200,cors);
       }
