@@ -18,4 +18,22 @@ for(const payload of ['<script>alert(1)</script>','<img src=x onerror=alert(1)>'
 }
 assert.equal(render('<b><i>ok</i></b>'),'<p><strong><em>ok</em></strong></p>');
 assert.equal(render('<code>a & b</code>'),'<p><code>a &amp; b</code></p>');
+// Intraword underscores and complete URLs are literal, not emphasis delimiters.
+for(const literal of [
+ 'https://example.com/my_notes/draft_one',
+ 'https://example.com/_draft_/__one__?q=a_b_c',
+ 'my_notes_draft_one.md',
+ 'my__notes__draft',
+ 'größer_als_klein',
+ '日本語_ノート_番号',
+ 'file_2024_08_31.png',
+ 'https://example.com/path?a=one_two&b=three_four'
+]){
+ const escaped=literal.replace(/&/g,'&amp;');
+ assert.equal(render(literal),'<p>'+escaped+'</p>');
+}
+assert.equal(render('_kursiv_ und __fett__.'),'<p><em>kursiv</em> und <strong>fett</strong>.</p>');
+assert.equal(render('(_kursiv_), __fett__!'),'<p>(<em>kursiv</em>), <strong>fett</strong>!</p>');
+assert.equal(render('**https://example.com/my_notes/draft_one**'),'<p><strong>https://example.com/my_notes/draft_one</strong></p>');
+assert.equal(render('_ nicht formatiert_'),'<p>_ nicht formatiert_</p>');
 console.log('PASS: headings, inline Notion tags, lists, paragraphs, code and injection protection');
