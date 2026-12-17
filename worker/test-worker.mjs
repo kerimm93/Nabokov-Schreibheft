@@ -72,4 +72,21 @@ for(const query of queries) assert.deepEqual(new Set(new URL(query.url).searchPa
 response=await testRequester('/notes/'+other+'/body');assert.equal(response.status,404);assert.ok(!calls.some(c=>c.url.includes(other+'/markdown')));
 response=await testRequester('/notes/'+page+'/body');const body=await response.json();assert.equal(body.body,'Testtext');assert.equal(body.truncated,false);
 assert.ok(calls.every(c=>c.method==='GET'||(c.method==='POST'&&new URL(c.url).pathname.endsWith('/query'))));
+// Network failures must yield a useful but non-sensitive diagnostic only after authentication.
+const originalFetch=globalThis.fetch;
+globalThis.fetch=async()=>{throw new TypeError('Invalid header contains dummy-sensitive-value')};
+let failure=await testRequester('/schema');
+assert.equal(failure.status,502);
+let failureText=await failure.text();
+assert.ok(failureText.includes('SCHEMA / HEADER_INVALID'));
+assert.ok(!failureText.includes('dummy-sensitive-value'));
+globalThis.fetch=async(url,options)=>{
+ if(new URL(url).pathname.endsWith('/query'))throw new TypeError('Network failure dummy-sensitive-value');
+ return originalFetch(url,options);
+};
+failure=await testRequester('/notes');assert.equal(failure.status,502);
+failureText=await failure.text();assert.ok(failureText.includes('NOTES_QUERY / FETCH_FAILED'));assert.ok(!failureText.includes('dummy-sensitive-value'));
+globalThis.fetch=async()=>new Response('not json');
+failure=await testRequester('/schema');assert.equal(failure.status,502);assert.ok((await failure.text()).includes('SCHEMA / INVALID_JSON'));
+globalThis.fetch=originalFetch;
 console.log('PASS: Origin, Schlüssel, Methoden, Schema, Pagination, dynamische Metadatenfilter und Fremdseiten-Schutz; Markdown-Lesezugriff; keine Notion-Schreiboperation.');
