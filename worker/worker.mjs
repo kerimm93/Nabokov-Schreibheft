@@ -39,16 +39,35 @@ function json(out,status=200,origin=null,extra={}) {
 class NotionError extends Error {
   constructor(status, retryAfter) { super('Notion API error'); this.status=status;this.retryAfter=retryAfter; }
 }
+class NotionTransportError extends Error {
+  constructor(stage, reason) { super('Notion transport error');this.stage=stage;this.reason=reason; }
+}
+function transportReason(error) {
+  // Only return fixed categories. Never expose raw exception messages or request details.
+  const message=String(error?.message||'');
+  if(/header|invalid character|invalid value/i.test(message)) return 'HEADER_INVALID';
+  if(/cache.*(unsupported|not implemented|invalid)|unsupported.*cache|not implemented.*cache/i.test(message)) return 'CACHE_MODE';
+  if(/redirect/i.test(message)) return 'REDIRECT';
+  if(/timeout|timed out|abort/i.test(message)) return 'TIMEOUT';
+  return 'FETCH_FAILED';
+}
 async function notion(env,path,body) {
-  const response = await fetch('https://api.notion.com/v1'+path,{
+  const stage=path.includes('/query')?'NOTES_QUERY':path.includes('/markdown')?'PAGE_MARKDOWN':path.startsWith('/pages/')?'PAGE_LOOKUP':'SCHEMA';
+  let response;
+  try {
+    response = await fetch('https://api.notion.com/v1'+path,{
     method:body===undefined?'GET':'POST',
     headers:{'Authorization':'Bearer '+env.NOTION_TOKEN,'Notion-Version':VERSION,'Content-Type':'application/json'},
     body:body===undefined?undefined:JSON.stringify(body),
     redirect:'error',
     cache:'no-store'
   });
+  } catch(error) {
+    throw new NotionTransportError(stage,transportReason(error));
+  }
   if(!response.ok) throw new NotionError(response.status,response.headers.get('Retry-After'));
-  return response.json();
+  try {return await response.json();}
+  catch {throw new NotionTransportError(stage,'INVALID_JSON');}
 }
 function schema(source) {
   return {
@@ -146,7 +165,10 @@ export default {
         const messages={429:'Notion-Anfragelimit erreicht. Bitte später erneut versuchen.',404:'Notion-Ressource nicht gefunden oder nicht freigegeben.',502:'Notion-Zugriff verweigert; Integration und Freigabe prüfen.',503:'Notion konnte die Anfrage nicht verarbeiten.'};
         return json({error:messages[status],upstreamStatus:e.status},status,cors,e.retryAfter?{'retry-after':e.retryAfter}:{});
       }
-      return json({error:'Verbindung zu Notion fehlgeschlagen.'},502,cors);
+      if(e instanceof NotionTransportError) {
+        return json({error:'Notion-Abruf fehlgeschlagen ('+e.stage+' / '+e.reason+').',stage:e.stage,reason:e.reason},502,cors);
+      }
+      return json({error:'Notion-Antwort konnte nicht verarbeitet werden (PROCESSING_FAILED).',reason:'PROCESSING_FAILED'},502,cors);
     }
   }
 };
