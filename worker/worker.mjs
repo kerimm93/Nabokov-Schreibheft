@@ -110,7 +110,15 @@ export default {
       if(path.pathname==='/notes') {
         const cursor=path.searchParams.get('cursor');
         if(cursor&&cursor.length>512) return json({error:'Ungültiger Cursor.'},400,cors);
-        const data=await notion(env,'/data_sources/'+sourceId+'/query',{
+        // API 2026-12-01 returns title-only pages unless properties are explicitly requested.
+        // Discover the names from the configured collection, not from a fixed writing profile.
+        const source=await notion(env,'/data_sources/'+sourceId);
+        const params=new URLSearchParams();
+        const readableTypes=new Set(['title','rich_text','select','status','multi_select','relation','date','number','checkbox','url','email','phone_number','created_time','last_edited_time']);
+        for(const [name,property] of Object.entries(source.properties || {})) {
+          if(readableTypes.has(property.type)) params.append('filter_properties',name);
+        }
+        const data=await notion(env,'/data_sources/'+sourceId+'/query?'+params.toString(),{
           result_type:'page',page_size:100,...(cursor?{start_cursor:cursor}:{})
         });
         return json({
