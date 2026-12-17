@@ -1,0 +1,10 @@
+{
+  "name": "nabokov-notion-api",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-12-16",
+  "workers_dev": true,
+  "vars": {
+    "NOTION_DATA_SOURCE_ID": "DEINE_DATA_SOURCE_ID",
+    "ALLOWED_ORIGINS": "https://dein-username.github.io"
+  }
+}
