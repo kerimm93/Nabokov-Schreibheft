@@ -261,7 +261,7 @@ function escapeNoteHtml(value){
 // Only generate fixed tags. Unknown markup and URLs remain visible as text.
 function noteInline(value,depth=0){
  if(depth>=8)return escapeNoteHtml(value);
- const token=/<(b|strong|i|em|code|u|s|del)>([\s\S]*?)<\/\1>|(\x60+)([^\n]+?)\3|\*\*([^*\n]+)\*\*|__([^_\n]+)__|~~([^~\n]+)~~|\*([^*\n]+)\*|_([^_\n]+)_|<br\s*\/?>/gi;
+ const token=/<(b|strong|i|em|code|u|s|del)>([\s\S]*?)<\/\1>|(\x60+)([^\n]+?)\3|\*\*([^*\n]+)\*\*|(?<![\p{L}\p{N}\p{M}_])__(?=\S)([^_\n]+?)(?<=\S)__(?![\p{L}\p{N}\p{M}_])|~~([^~\n]+)~~|\*([^*\n]+)\*|(?<![\p{L}\p{N}\p{M}_])_(?=\S)([^_\n]+?)(?<=\S)_(?![\p{L}\p{N}\p{M}_])|https?:\/\/[^\s<>]+|<br\s*\/?>/giu;
  const tags={b:'strong',strong:'strong',i:'em',em:'em',code:'code',u:'u',s:'del',del:'del'};
  let out='',last=0;
  for(const match of value.matchAll(token)){
@@ -273,6 +273,7 @@ function noteInline(value,depth=0){
   else if(match[5]||match[6])out+='<strong>'+noteInline(match[5]||match[6],depth+1)+'</strong>';
   else if(match[7])out+='<del>'+noteInline(match[7],depth+1)+'</del>';
   else if(match[8]||match[9])out+='<em>'+noteInline(match[8]||match[9],depth+1)+'</em>';
+  else if(/^https?:\/\//i.test(match[0]))out+=escapeNoteHtml(match[0]);
   else out+='<br>';
   last=match.index+match[0].length;
  }
