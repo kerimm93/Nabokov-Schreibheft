@@ -14,16 +14,16 @@
 </style>
 </head>
 <body>
-<header><div class="top"><div><div class="brand">Nabokov</div><div class="sub">Persönliches Schreibheft · <span id="mode-label">v0.2 · Demo + Notion</span></div></div><div class="status" id="status">Laden …</div></div><nav aria-label="Ansichten"><button data-tab="write" aria-current="page">Schreiben</button><button data-tab="browse">Demo-Zettel</button><button data-tab="notion">Notion</button><button data-tab="stats">Demo-Statistik</button><button data-tab="settings">Einstellungen</button></nav></header>
+<header><div class="top"><div><div class="brand">Nabokov</div><div class="sub">Persönliches Schreibheft · <span id="mode-label">v0.3 · Notion-Schreibpilot</span></div></div><div class="status" id="status">Laden …</div></div><nav aria-label="Ansichten"><button data-tab="write" aria-current="page">Schreiben</button><button data-tab="browse">Lokale Zettel</button><button data-tab="notion">Notion</button><button data-tab="stats">Demo-Statistik</button><button data-tab="settings">Einstellungen</button></nav></header>
 <main>
 <section id="write">
 <button id="exit-focus">Fokus verlassen</button>
-<div class="toolbar" id="write-toolbar"><h1 style="margin:0">Neuer Zettel (Demo)</h1><span class="spacer"></span><button id="new-note">Neuer Zettel</button><button id="focus-btn">Fokus</button></div>
+<div class="toolbar" id="write-toolbar"><h1 style="margin:0">Neuer Zettel</h1><span class="spacer"></span><button id="new-note">Neuer Zettel</button><button id="focus-btn">Fokus</button></div>
 <div class="sheet">
 <input id="title" class="title" aria-label="Zetteltitel" placeholder="Titel (optional beim Entwurf)" autocomplete="off">
 <textarea id="body" aria-label="Zetteltext" placeholder="Schreib, was dir gerade durch den Kopf geht …"></textarea>
 <div id="metadata" class="meta"></div>
-<div class="bottomline" id="save-footer"><span id="saved" class="caption">Noch kein Entwurf</span><button class="primary" id="finish">Zettel ablegen</button></div>
+<div class="bottomline" id="save-footer"><span id="saved" class="caption">Noch kein Entwurf</span><div class="toolbar" style="margin:0"><button id="finish">Lokal ablegen (Demo)</button><button class="primary" id="finish-notion">Für Notion ablegen</button></div></div>
 <div id="msg" class="caption" role="status"></div>
 </div>
 </section>
@@ -34,13 +34,13 @@
   <div class="toolbar"><h1 style="margin:0">Notion-Zettelkasten</h1><span class="spacer"></span><button id="notion-refresh">Aktualisieren</button></div>
   <div class="setting">
     <h2 style="margin-top:0">Verbindung</h2>
-    <p class="caption">Verbinde ausschließlich deinen eigenen Worker. Nabokov enthält keinen zentralen API-Dienst. Der App-Zugangsschlüssel bleibt im Arbeitsspeicher dieser Sitzung; dein Notion-Token gehört ausschließlich in Cloudflare. Dieser Pilot ist nur lesend.</p>
+    <p class="caption">Verbinde ausschließlich deinen eigenen Worker. Nabokov enthält keinen zentralen API-Dienst. Der App-Zugangsschlüssel bleibt im Arbeitsspeicher dieser Sitzung; dein Notion-Token gehört ausschließlich in Cloudflare. Nur ausdrücklich für Notion abgelegte neue Zettel werden synchronisiert. Bestehende Zettel bleiben unverändert.</p>
     <label>Eigener Worker-Endpunkt<input id="notion-endpoint" type="url" autocomplete="off" placeholder="https://dein-worker.dein-account.workers.dev"></label>
     <label>App-Zugangsschlüssel<input id="notion-key" type="password" autocomplete="off" spellcheck="false" placeholder="Separates Worker-Secret, nicht Notion-Token"></label>
     <div class="toolbar"><button class="primary" id="notion-connect">Verbinden und abrufen</button><button id="notion-lock">Verbindung sperren</button></div>
     <p id="notion-status" class="caption" role="status">Noch keine Sammlung verbunden.</p>
     <p class="caption">Zettelmetadaten und geöffnete Texte werden lokal gespeichert. Sie sind nicht verschlüsselt; nutze nur deine eigenen Geräte.</p>
-    <button id="notion-clear">Notion-Cache löschen</button>
+    <button id="notion-clear">Notion-Cache löschen</button><div class="toolbar" style="margin-top:12px"><button id="notion-sync">Notion-Warteschlange prüfen</button></div><p class="caption" id="notion-sync-info" role="status"></p>
   </div>
   <div id="notion-content" class="hidden">
     <h2 id="notion-name"></h2>
@@ -56,8 +56,8 @@
   <div class="toolbar"><button id="notion-back">← Notion-Zettel</button><span class="spacer"></span><button id="notion-fetch-body">Text aktualisieren</button></div>
   <div class="sheet"><div class="caption" id="notion-detail-meta"></div><h1 id="notion-detail-title"></h1><div id="notion-detail-body" class="detail-body"></div><p id="notion-detail-status" class="caption" role="status"></p><details><summary>Metadaten</summary><div id="notion-detail-props"></div></details></div>
 </section>
-<section id="settings" class="hidden"><h1>Einstellungen</h1><div class="setting"><h2 style="margin-top:0">Verbindung</h2><p class="notice">Die Schreib- und Demo-Bereiche bleiben lokal. Im Tab Notion kannst du vorhandene Zettel lesend über deinen geschützten Worker abrufen. Demo-Zettel werden nicht nach Notion übertragen.</p><label><input id="offline" type="checkbox" style="width:auto;min-height:unset;align-self:start"> Offline simulieren</label><button id="sync">Warteschlange synchronisieren (Demo)</button><p class="caption" id="sync-info"></p><button id="backup">Lokale Daten als JSON sichern</button></div>
-<div class="setting"><h2 style="margin-top:0">Datenbankprofil</h2><p class="caption">Konfiguriere Feldnamen, Typen, Optionen und Standardwerte. Das Profil verändert nur die Demo-Oberfläche, keine Notion-Datenbank. Die Schlüssel repräsentieren später die Zuordnung zu den Notion-Properties.</p>
+<section id="settings" class="hidden"><h1>Einstellungen</h1><div class="setting"><h2 style="margin-top:0">Verbindung</h2><p class="notice">Demo-Zettel bleiben lokal. Nur ausdrücklich für Notion abgelegte Zettel werden zur verbundenen Sammlung übertragen. Bei unklarer Erstellung wird nicht erneut erstellt.</p><label><input id="offline" type="checkbox" style="width:auto;min-height:unset;align-self:start"> Offline simulieren</label><button id="sync">Warteschlangen synchronisieren</button><p class="caption" id="sync-info"></p><button id="backup">Lokale Daten als JSON sichern</button></div>
+<div class="setting"><h2 style="margin-top:0">Datenbankprofil</h2><p class="caption">Konfiguriere Feldnamen, Typen, Optionen und Standardwerte. Das Profil definiert die lokalen Eingabefelder. Für Notion müssen ausgefüllte Feldnamen und Werte zum bestehenden Schema passen. Das Schema wird nicht verändert.</p>
 <label>Profilname<input id="profile-name"></label><label>Feld für die Art-Statistik<input id="kind-key" placeholder="Art"></label><label>Metadaten-Definition (JSON)<textarea id="schema-editor" spellcheck="false"></textarea></label><div class="toolbar"><button class="primary" id="save-settings">Profil speichern</button><button id="reset-schema">Prosa-Standard laden</button></div><div class="caption" id="settings-msg" role="status"></div></div><div class="setting"><h2 style="margin-top:0">Offline-Speicher</h2><p class="caption" id="pwa-info"></p><button id="persist">Dauerhaften Browserspeicher anfragen</button><p class="caption">Browser-Speicher kann beim Löschen von Website-Daten verloren gehen. Exportiere wichtige lokale Entwürfe regelmäßig.</p></div>
 </section>
 </main>
@@ -92,13 +92,13 @@ function wordcount(s){return (s.trim().match(/\S+/g)||[]).length}
 function offline(){return simulateOffline||!navigator.onLine}
 function setView(view){currentView=view;document.body.classList.remove('focus');for(let s of document.querySelectorAll('main>section'))s.classList.toggle('hidden',s.id!==view);for(let b of document.querySelectorAll('nav button')){if(b.dataset.tab===(view==='detail'?'browse':view==='notion-detail'?'notion':view))b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')}if(view==='browse')renderList();if(view==='stats')renderStats();if(view==='settings')renderSettings();if(view==='notion')renderNotion()}
 function renderMeta(){const node=$('metadata');node.replaceChildren();if(!active)return;for(let f of profile.fields){let l=document.createElement('label');l.textContent=f.key;let input;if(f.type==='select'){input=document.createElement('select');for(let v of ['',...f.options]){let o=document.createElement('option');o.value=v;o.textContent=v||'– nicht gewählt –';input.append(o)}if(active.props[f.key]&&!f.options.includes(active.props[f.key])){let o=document.createElement('option');o.value=active.props[f.key];o.textContent=active.props[f.key]+' (bisheriger Wert)';input.append(o)}}else{input=document.createElement('input');input.type=f.type==='date'?'date':f.type==='number'?'number':'text'}input.dataset.field=f.key;input.value=active.props[f.key]??'';input.addEventListener('input',capture);l.append(input);node.append(l)}}
-function renderEditor(){if(!active)return; $('title').value=active.title;$('body').value=active.body;renderMeta();$('saved').textContent=active.title||active.body?'Entwurf geladen':'Noch kein Entwurf';$('msg').textContent='';$('finish').disabled=false}
+function renderEditor(){if(!active)return; $('title').value=active.title;$('body').value=active.body;renderMeta();$('saved').textContent=active.title||active.body?'Entwurf geladen':'Noch kein Entwurf';$('msg').textContent='';$('finish').disabled=false;notionControls()}
 function capture(){if(!active||active.status!=='draft')return;active.title=$('title').value;active.body=$('body').value;for(let input of document.querySelectorAll('[data-field]'))active.props[input.dataset.field]=input.value;active.updatedAt=now();const snapshot=clone(active);$('saved').textContent='Lokal speichern …';saveChain=saveChain.catch(()=>{}).then(async()=>{try{await put('notes',snapshot);saveFailed=false;if(active?.id===snapshot.id)$('saved').textContent='Lokal gespeichert · '+wordcount(snapshot.body)+' Wörter';await refreshStatus()}catch(e){saveFailed=true;$('saved').textContent='Speicherfehler – bitte Text sichern';$('msg').textContent=String(e);$('msg').className='caption err'}})}
 async function newDraft(){await saveChain;if(saveFailed)throw Error('Der vorherige Entwurf konnte nicht gespeichert werden.');active=blank();await put('notes',clone(active));await setting('activeId',active.id);renderEditor();setView('write');$('title').focus()}
-async function finish(){
+async function finish(destination){
  if(finishing||!active||active.status!=='draft')return;
  finishing=true;
- $('finish').disabled=true;
+ $('finish').disabled=true;$('finish-notion').disabled=true;
  $('new-note').disabled=true;
  const original=active.id;
  // Freeze editor while the last pending local transaction finishes.
@@ -109,22 +109,26 @@ async function finish(){
   await saveChain;if(saveFailed)return;
   if(!active.body.trim()&&!active.title.trim()){$('msg').textContent='Schreibe zuerst einen Titel oder Text.';return}
   if(!active.title.trim()){active.title=active.body.trim().split(/\r?\n/)[0].slice(0,100);$('title').value=active.title}
-  const done={...clone(active),status:'pending',updatedAt:now(),queuedAt:now()};
+  let done;
+  if(destination==='notion'){
+   const target=notionQueueTarget();validateNotionDraft(active);
+   done=notionJob(active,target);
+  }else done={...clone(active),status:'pending',updatedAt:now(),queuedAt:now()};
   await put('notes',done);active=done;
   await newDraft();
-  $('msg').textContent=offline()?'Abgelegt. Wartet auf Verbindung.':'Abgelegt. Demo-Synchronisation gestartet.';
+  $('msg').textContent=destination==='notion'?'Lokal abgelegt. Notion-Auftrag gespeichert.':offline()?'Abgelegt. Wartet auf Verbindung.':'Abgelegt. Demo-Synchronisation gestartet.';
   await sync();
  }catch(e){$('msg').textContent='Fehler: '+String(e)}
- finally{finishing=false;$('title').disabled=false;$('body').disabled=false;for(let el of document.querySelectorAll('[data-field]'))el.disabled=false;$('new-note').disabled=false;$('finish').disabled=active?.status!=='draft'}
+ finally{finishing=false;$('title').disabled=false;$('body').disabled=false;for(let el of document.querySelectorAll('[data-field]'))el.disabled=false;$('new-note').disabled=false;$('finish').disabled=active?.status!=='draft';notionControls()}
 }
 async function sync(){if(running||offline())return;running=true;try{const pending=(await all('notes')).filter(n=>n.status==='pending');for(let n of pending){if(offline())break; // Atomar: simuliertes Remote-Insert und Quittung, identische ID ist der Schlüssel.
-await transaction(['notes','remote'],'readwrite',t=>{const remote=t.objectStore('remote');const local=t.objectStore('notes');const r=remote.get(n.id);r.onsuccess=()=>{if(!r.result)remote.add({...n,status:'synced',remoteId:n.id,syncedAt:now()});local.put({...n,status:'synced',remoteId:n.id,syncedAt:now()})}})} }catch(e){$('sync-info').textContent='Sync fehlgeschlagen: '+String(e)}finally{running=false;await refreshStatus();if(currentView==='browse')renderList();if(currentView==='stats')renderStats();if(currentView==='settings')renderSettings(false)}}
-async function refreshStatus(){const notes=await all('notes');const p=notes.filter(x=>x.status==='pending').length;$('status').textContent=(offline()?'Offline':'Online')+' · '+p+' wartend';$('sync-info').textContent=p+' Zettel in der Warteschlange · Demo';}
+await transaction(['notes','remote'],'readwrite',t=>{const remote=t.objectStore('remote');const local=t.objectStore('notes');const r=remote.get(n.id);r.onsuccess=()=>{if(!r.result)remote.add({...n,status:'synced',remoteId:n.id,syncedAt:now()});local.put({...n,status:'synced',remoteId:n.id,syncedAt:now()})}})} }catch(e){$('sync-info').textContent='Sync fehlgeschlagen: '+String(e)}finally{running=false;await refreshStatus();if(currentView==='browse')renderList();if(currentView==='stats')renderStats();if(currentView==='settings')renderSettings(false)}await syncNotionQueue()}
+async function refreshStatus(){const notes=await all('notes');const p=notes.filter(x=>x.status==='pending').length;const real=notes.filter(n=>n.status==='notion-pending'),paused=notes.filter(n=>n.status==='notion-paused');$('status').textContent=(offline()?'Offline':'Online')+' · '+(p+real.length)+' wartend'+(paused.length?' · '+paused.length+' prüfen':'');$('sync-info').textContent='Demo: '+p+' wartend · Notion: '+real.length+' wartend · '+paused.length+' zu prüfen';$('notion-sync-info').textContent='Notion: '+real.length+' wartend · '+paused.length+' zu prüfen · '+notes.filter(n=>n.status==='notion-synced').length+' bestätigt'+(notionAccessKey?'':' · Verbindung gesperrt')+(paused[0]?.syncError?' · '+paused[0].syncError:real.find(n=>n.syncError)?.syncError?' · '+real.find(n=>n.syncError).syncError:'');}
 function category(n){return n.props[profile.kindKey]||'Nicht klassifiziert'}
-function stateText(n){return n.status==='draft'?'Entwurf · lokal':n.status==='pending'?'Wartet auf Sync':n.status==='synced'?'Demo synchronisiert':'Beispielzettel'}
+function stateText(n){if(n.status==='notion-pending')return 'Notion · wartet';if(n.status==='notion-paused')return 'Notion · prüfen';if(n.status==='notion-synced')return 'Notion · bestätigt';return n.status==='draft'?'Entwurf · lokal':n.status==='pending'?'Wartet auf Sync':n.status==='synced'?'Demo synchronisiert':'Beispielzettel'}
 function noteLabel(n){return [n.props.SID,category(n),stateText(n)].filter(Boolean).join(' · ')}
 async function renderList(){let q=$('search').value.toLocaleLowerCase().trim();const notes=(await all('notes')).filter(n=>(n.title.trim()||n.body.trim())&&(!q||[n.title,n.body,...Object.values(n.props)].join(' ').toLocaleLowerCase().includes(q))).sort((a,b)=>b.updatedAt.localeCompare(a.updatedAt));$('list-count').textContent=notes.length+' Zettel';const list=$('list');list.replaceChildren();if(!notes.length){let p=document.createElement('p');p.className='caption';p.style.padding='12px';p.textContent='Keine passenden Zettel.';list.append(p)}for(let n of notes){let b=document.createElement('button');b.className='note';let m=document.createElement('div');m.className='note-meta';m.textContent=noteLabel(n);let t=document.createElement('div');t.className='note-title';t.textContent=n.title||'Ohne Titel';let prev=document.createElement('span');prev.className='note-preview';prev.textContent=n.body.replace(/\s+/g,' ');b.append(m,t,prev);b.onclick=()=>detail(n.id);list.append(b)}}
-async function detail(id){const n=await get('notes',id);if(!n)return;setView('detail');$('detail-meta').textContent=noteLabel(n);$('detail-title').textContent=n.title||'Ohne Titel';$('detail-body').textContent=n.body||'Kein Text vorhanden.';$('detail-state').textContent=wordcount(n.body)+' Wörter';$('edit-draft').classList.toggle('hidden',n.status!=='draft');$('edit-draft').onclick=async()=>{await saveChain;if(saveFailed||finishing)return;active=await get('notes',id);await setting('activeId',id);renderEditor();setView('write')}}
+async function detail(id){const n=await get('notes',id);if(!n)return;setView('detail');$('detail-meta').textContent=noteLabel(n);$('detail-title').textContent=n.title||'Ohne Titel';$('detail-body').textContent=n.body||'Kein Text vorhanden.';$('detail-state').textContent=wordcount(n.body)+' Wörter'+(n.syncError?' · '+n.syncError:'')+(n.notionTarget?' · Ziel: '+n.notionTarget.endpoint:'');$('edit-draft').classList.toggle('hidden',n.status!=='draft');$('edit-draft').onclick=async()=>{await saveChain;if(saveFailed||finishing)return;active=await get('notes',id);await setting('activeId',id);renderEditor();setView('write')}}
 function renderBars(el,heading,counts){const h=document.createElement('h2');h.textContent=heading;el.append(h);const max=Math.max(1,...Object.values(counts));let bars=document.createElement('div');bars.className='bars';for(let [name,num] of Object.entries(counts).sort((a,b)=>b[1]-a[1])){let d=document.createElement('div');d.className='bar';let a=document.createElement('span');a.textContent=name;let track=document.createElement('div');track.className='track';let f=document.createElement('div');f.className='fill';f.style.width=(100*num/max)+'%';track.append(f);let v=document.createElement('span');v.className='right';v.textContent=num;d.append(a,track,v);bars.append(d)}el.append(bars)}
 async function renderStats(){let notes=(await all('notes')).filter(n=>n.status!=='draft');$('total').textContent=notes.length;const counts={},origins={};for(let n of notes){const a=category(n),o=n.props.Herkunft||'Unbekannt';counts[a]=(counts[a]||0)+1;origins[o]=(origins[o]||0)+1}let body=$('stats-body');body.replaceChildren();renderBars(body,'Nach '+(profile.kindKey||'Art'),counts);renderBars(body,'Nach Herkunft',origins);const p=document.createElement('p');p.className='caption';p.textContent='Demo · '+notes.filter(n=>n.status==='pending').length+' ausstehend · '+notes.filter(n=>n.props['Entstanden am']).length+' mit Entstehungsdatum';body.append(p)}
 function renderSettings(fill=true){$('offline').checked=simulateOffline;if(fill){$('profile-name').value=profile.name;$('kind-key').value=profile.kindKey;$('schema-editor').value=JSON.stringify(profile.fields,null,2)}}
@@ -136,8 +140,8 @@ async function seed(){if(await get('settings','seeded'))return;let samples=[
  ['Die verlassene Werkstatt','Ein möglicher Schauplatz mit einer ungewöhnlich stillen Atmosphäre.','Schauplatz','Analog','03.a'],
  ['Eine überraschende Rückkehr','Ein alter Freund taucht ohne Erklärung auf.','Handlung / Plot','Digitaler Altbestand','']
  ];await transaction(['notes','settings'],'readwrite',t=>{for(let [i,row] of samples.entries()){let [title,body,art,origin,sid]=row;t.objectStore('notes').put({id:'demo-'+i,title,body,props:{Art:art,Herkunft:origin,SID:sid,Zustand:'Roh / frei','Entstanden am':origin==='Neu in Notion'?localDate():''},status:'example',createdAt:now(),updatedAt:now()})}t.objectStore('settings').put({key:'seeded',value:true})})}
-async function init(){try{db=await openDb();profile=(await get('settings','profile'))?.value||clone(defaultProfile);simulateOffline=(await get('settings','offline'))?.value||false;await seed();let id=(await get('settings','activeId'))?.value;active=id?await get('notes',id):null;if(!active||active.status!=='draft'){active=blank();await put('notes',active);await setting('activeId',active.id)}renderEditor();await refreshStatus();await loadNotionSettings();bindNotion();document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>setView(b.dataset.tab));$('title').oninput=capture;$('body').oninput=capture;$('new-note').onclick=()=>newDraft().catch(e=>$('msg').textContent=String(e));$('finish').onclick=finish;$('focus-btn').onclick=()=>{document.body.classList.add('focus');$('body').focus()};$('exit-focus').onclick=()=>document.body.classList.remove('focus');$('search').oninput=renderList;$('back').onclick=()=>setView('browse');$('refresh').onclick=()=>sync().then(renderList);$('random').onclick=async()=>{let a=(await all('notes')).filter(n=>n.status!=='draft'&&(n.title||n.body));if(a.length)detail(a[Math.floor(Math.random()*a.length)].id)};$('offline').onchange=async()=>{simulateOffline=$('offline').checked;await setting('offline',simulateOffline);await refreshStatus();if(!offline())sync();notionControls()};$('sync').onclick=sync;$('backup').onclick=exportBackup;$('save-settings').onclick=saveProfile;$('reset-schema').onclick=()=>{$('profile-name').value=defaultProfile.name;$('kind-key').value=defaultProfile.kindKey;$('schema-editor').value=JSON.stringify(defaultProfile.fields,null,2)};$('persist').onclick=async()=>{let ok=await navigator.storage?.persist?.();$('pwa-info').textContent=ok?'Dauerhafter Speicher wurde gewährt.':'Dauerhafter Speicher nicht gewährt; bitte regelmäßig exportieren.'};window.addEventListener('online',()=>{refreshStatus();sync()});window.addEventListener('offline',refreshStatus);setInterval(()=>{if(!offline())sync()},15000);if(location.protocol==='file:')$('pwa-info').textContent='Lokale HTML-Datei: offline direkt öffnen. Installierbare Web-App benötigt HTTPS und die PWA-Begleitdateien.';else if('serviceWorker'in navigator){try{await navigator.serviceWorker.register('./sw.js');$('pwa-info').textContent='Service Worker registriert. Nach vollständigem Online-Laden ist die App offline erreichbar.'}catch(e){$('pwa-info').textContent='Offline-App-Shell nicht verfügbar: '+String(e)}}await sync()}catch(e){$('status').textContent='Fehler';$('msg').textContent='Initialisierung fehlgeschlagen: '+String(e);$('msg').className='err'}}
-/* v0.2 read-only Notion collection. Demo records and credentials never mix with the real cache. */
+async function init(){try{db=await openDb();profile=(await get('settings','profile'))?.value||clone(defaultProfile);simulateOffline=(await get('settings','offline'))?.value||false;await seed();let id=(await get('settings','activeId'))?.value;active=id?await get('notes',id):null;if(!active||active.status!=='draft'){active=blank();await put('notes',active);await setting('activeId',active.id)}renderEditor();await loadNotionSettings();await refreshStatus();bindNotion();document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>setView(b.dataset.tab));$('title').oninput=capture;$('body').oninput=capture;$('new-note').onclick=()=>newDraft().catch(e=>$('msg').textContent=String(e));$('finish').onclick=()=>finish('demo');$('finish-notion').onclick=()=>finish('notion');$('focus-btn').onclick=()=>{document.body.classList.add('focus');$('body').focus()};$('exit-focus').onclick=()=>document.body.classList.remove('focus');$('search').oninput=renderList;$('back').onclick=()=>setView('browse');$('refresh').onclick=()=>sync().then(renderList);$('random').onclick=async()=>{let a=(await all('notes')).filter(n=>n.status!=='draft'&&(n.title||n.body));if(a.length)detail(a[Math.floor(Math.random()*a.length)].id)};$('offline').onchange=async()=>{simulateOffline=$('offline').checked;await setting('offline',simulateOffline);await refreshStatus();if(!offline())sync();notionControls()};$('sync').onclick=()=>sync().then(()=>syncNotionQueue(true));$('backup').onclick=exportBackup;$('save-settings').onclick=saveProfile;$('reset-schema').onclick=()=>{$('profile-name').value=defaultProfile.name;$('kind-key').value=defaultProfile.kindKey;$('schema-editor').value=JSON.stringify(defaultProfile.fields,null,2)};$('persist').onclick=async()=>{let ok=await navigator.storage?.persist?.();$('pwa-info').textContent=ok?'Dauerhafter Speicher wurde gewährt.':'Dauerhafter Speicher nicht gewährt; bitte regelmäßig exportieren.'};window.addEventListener('online',()=>{refreshStatus();sync()});window.addEventListener('offline',refreshStatus);setInterval(()=>{if(!offline())sync()},15000);if(location.protocol==='file:')$('pwa-info').textContent='Lokale HTML-Datei: offline direkt öffnen. Installierbare Web-App benötigt HTTPS und die PWA-Begleitdateien.';else if('serviceWorker'in navigator){try{await navigator.serviceWorker.register('./sw.js');$('pwa-info').textContent='Service Worker registriert. Nach vollständigem Online-Laden ist die App offline erreichbar.'}catch(e){$('pwa-info').textContent='Offline-App-Shell nicht verfügbar: '+String(e)}}await sync()}catch(e){$('status').textContent='Fehler';$('msg').textContent='Initialisierung fehlgeschlagen: '+String(e);$('msg').className='err'}}
+/* Notion collection. Demo records and credentials never mix with the real outbox. */
 let notionConnection=null,notionSnapshot=null,notionAccessKey='',notionBusy=false,notionSelected=null,notionReadSequence=0;
 function normalizeEndpoint(value){
  const u=new URL(value.trim());
@@ -169,10 +173,12 @@ async function notionRequest(endpoint,key,path){
 }
 function notionStatus(text,error=false){$('notion-status').textContent=text;$('notion-status').className=error?'caption err':'caption';}
 function notionControls(){
- $('notion-connect').disabled=notionBusy;
- $('notion-refresh').disabled=notionBusy||!notionConnection||!notionAccessKey||offline();
- $('notion-lock').disabled=notionBusy;
- $('notion-clear').disabled=notionBusy;
+ $('finish-notion').disabled=finishing||active?.status!=='draft'||!notionConnection||!notionSnapshot;
+ $('notion-sync').disabled=notionBusy||notionSyncRunning||offline()||!notionAccessKey;
+ $('notion-connect').disabled=notionBusy||notionSyncRunning;
+ $('notion-refresh').disabled=notionBusy||notionSyncRunning||!notionConnection||!notionAccessKey||offline();
+ $('notion-lock').disabled=notionBusy||notionSyncRunning;
+ $('notion-clear').disabled=notionBusy||notionSyncRunning;
  $('notion-fetch-body').disabled=notionBusy||!notionAccessKey||offline();
 }
 async function loadNotionSettings(){
@@ -221,7 +227,7 @@ function renderNotionList(){
  if(!found.length){const p=document.createElement('p');p.className='caption';p.style.padding='12px';p.textContent='Keine passenden Zettel.';list.append(p)}
 }
 async function connectNotion(useEnteredKey){
- if(notionBusy)return;
+ if(notionBusy||notionSyncRunning)return;
  let endpoint,key;
  try{
   endpoint=normalizeEndpoint(useEnteredKey?$('notion-endpoint').value:notionConnection?.endpoint||'');
@@ -249,10 +255,11 @@ async function connectNotion(useEnteredKey){
   const connection={endpoint,sourceId:schema.id};
   // Replace old cache only after the entire paginated metadata import succeeds.
   await transaction(['settings'],'readwrite',t=>{const s=t.objectStore('settings');s.put({key:'notion.connection',value:connection});s.put({key:'notion.snapshot',value:snapshot})});
-  notionConnection=connection;notionSnapshot=snapshot;notionAccessKey=key;$('notion-key').value='';$('notion-endpoint').value=endpoint;notionStatus('Verbunden · '+notes.length+' Zettel gelesen. Keine Änderungen an Notion.');
+  notionConnection=connection;notionSnapshot=snapshot;notionAccessKey=key;$('notion-key').value='';$('notion-endpoint').value=endpoint;notionStatus('Verbunden · '+notes.length+' Zettel gelesen. Ausstehende neue Zettel werden geprüft.');
   renderNotion();
  }catch(e){notionStatus('Abruf fehlgeschlagen: '+e.message+' Der bisherige lokale Cache bleibt erhalten.',true)}
- finally{notionBusy=false;notionControls()}
+ finally{notionBusy=false;notionControls();await refreshStatus()}
+ await syncNotionQueue();
 }
 // BEGIN readable Notion Markdown
 function escapeNoteHtml(value){
@@ -329,19 +336,87 @@ async function getNotionBody(id){
  }catch(e){if(notionSelected===id)$('notion-detail-status').textContent='Abruf fehlgeschlagen: '+e.message}
  finally{notionBusy=false;notionControls();if(currentView==='notion')renderNotion()}
 }
-function lockNotion(){notionAccessKey='';$('notion-key').value='';notionStatus('Verbindung gesperrt. Lokal gespeicherte Zettel bleiben lesbar.');notionControls()}
+function lockNotion(){if(notionSyncRunning)return;notionAccessKey='';$('notion-key').value='';notionStatus('Verbindung gesperrt. Lokal gespeicherte Zettel bleiben lesbar.');notionControls();refreshStatus()}
 async function clearNotion(){
- if(notionBusy||!confirm('Alle lokal gecachten Notion-Zettel und die Verbindungskonfiguration löschen? Demo-Entwürfe bleiben erhalten; Notion wird nicht verändert.'))return;
+ if(notionBusy||notionSyncRunning||!confirm('Alle lokal gecachten Notion-Zettel und die Verbindungskonfiguration löschen? Lokale Entwürfe und Schreibaufträge bleiben erhalten; Notion wird nicht verändert.'))return;
  await transaction(['settings'],'readwrite',t=>{const s=t.objectStore('settings');s.delete('notion.snapshot');s.delete('notion.connection')});
- notionSnapshot=null;notionConnection=null;notionAccessKey='';$('notion-endpoint').value='';$('notion-key').value='';notionStatus('Notion-Cache entfernt.');renderNotion();
+ notionSnapshot=null;notionConnection=null;notionAccessKey='';$('notion-endpoint').value='';$('notion-key').value='';notionStatus('Notion-Cache entfernt.');renderNotion();await refreshStatus();
 }
 function bindNotion(){
  $('notion-connect').onclick=()=>connectNotion(true);$('notion-refresh').onclick=()=>connectNotion(false);
+ $('notion-sync').onclick=()=>syncNotionQueue(true);
  $('notion-lock').onclick=lockNotion;$('notion-clear').onclick=clearNotion;
  $('notion-search').oninput=renderNotionList;$('notion-group').onchange=renderNotionStats;
  $('notion-back').onclick=()=>setView('notion');$('notion-fetch-body').onclick=()=>getNotionBody(notionSelected);
  window.addEventListener('online',notionControls);window.addEventListener('offline',notionControls);
 }
+
+/* BEGIN notion outbox: explicit, immutable target-bound jobs */
+let notionSyncRunning=false;
+function notionQueueTarget(){
+ if(!notionConnection||!notionSnapshot||normalizedId(notionConnection.sourceId)!==normalizedId(notionSnapshot.schema.id))throw Error('Zuerst die gewünschte Notion-Sammlung verbinden.');
+ return {endpoint:notionConnection.endpoint,sourceId:notionConnection.sourceId};
+}
+function notionJob(n,target){
+ const props=Object.fromEntries(Object.entries(n.props||{}).filter(([,v])=>v!==''&&v!==null&&v!==undefined));
+ return {...clone(n),props,status:'notion-pending',notionTarget:clone(target),queuedAt:now(),updatedAt:now(),attempts:0,retryAt:0,syncError:''};
+}
+function validateNotionDraft(n){
+ if(!n.title.trim()||n.title.length>2000||n.body.length>30000)throw Error('Notion-Pilot: Titel bis 2.000, Text bis 30.000 Zeichen.');
+ const fields=notionSnapshot.schema.properties;
+ for(const [name,v] of Object.entries(n.props||{})){
+  if(v===''||v===null||v===undefined)continue;
+  const f=fields.find(p=>p.name===name);
+  if(!f||!['rich_text','select','status','date','number'].includes(f.type)||typeof v!=='string'||v.length>2000)throw Error('Metadatenfeld passt nicht zur Notion-Sammlung: '+name);
+  if(['select','status'].includes(f.type)&&!f.options?.some(o=>o.name===v))throw Error('Auswahlwert existiert nicht in Notion: '+name);
+ }
+}
+function targetMatches(job,connection){
+ return !!connection&&job.notionTarget?.endpoint===connection.endpoint&&normalizedId(job.notionTarget.sourceId)===normalizedId(connection.sourceId);
+}
+function jobPayload(job){
+ return {jobId:job.id,sourceId:job.notionTarget.sourceId,title:job.title,body:job.body,props:job.props};
+}
+async function settleNotionJob(job,patch){
+ // Avoid downgrading an already confirmed receipt if another tab completes first.
+ await transaction(['notes'],'readwrite',t=>{const store=t.objectStore('notes'),r=store.get(job.id);r.onsuccess=()=>{const current=r.result;if(current&&current.status!=='notion-synced'&&targetMatches(current,job.notionTarget))store.put({...current,...patch});}});
+}
+async function submitNotionJob(job,key){
+ const response=await fetch(job.notionTarget.endpoint+'/notes',{
+  method:'POST',headers:{Authorization:'Bearer '+key,'Content-Type':'application/json'},
+  body:JSON.stringify(jobPayload(job)),cache:'no-store',redirect:'error',signal:AbortSignal.timeout(25000)
+ });
+ let data;try{data=await response.json()}catch{throw Error('Keine gültige Worker-Antwort.')}
+ if(response.ok&&data.jobState==='complete'&&normalizedId(data.jobId)===normalizedId(job.id)&&normalizedId(data.sourceId)===normalizedId(job.notionTarget.sourceId)&&/^[0-9a-f]{8}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{12}$/i.test(data.pageId||'')){
+  return {status:'notion-synced',remoteId:data.pageId,syncedAt:now(),syncError:'',retryAt:0};
+ }
+ const error=typeof data.error==='string'?data.error:'Keine bestätigte Notion-Quittung.';
+ if(response.status===429||response.status>=500&&!['uncertain','conflict','rejected','not_submitted'].includes(data.jobState)){
+  return {status:'notion-pending',syncError:error,retryAt:Date.now()+Math.max(15000,(Number(data.retryAfter)||60)*1000)};
+ }
+ return {status:'notion-paused',syncError:error,retryAt:0};
+}
+async function syncNotionQueue(manual=false){
+ if(notionSyncRunning||notionBusy||offline()||!notionAccessKey||!notionConnection)return;
+ notionSyncRunning=true;notionControls();
+ try{
+  const target=clone(notionConnection),key=notionAccessKey;
+  const jobs=(await all('notes')).filter(n=>targetMatches(n,target)&&(n.status==='notion-pending'||manual&&n.status==='notion-paused'));
+  for(const job of jobs){
+   if(offline()||notionAccessKey!==key||!targetMatches(job,notionConnection))break;
+   if(job.retryAt>Date.now())continue;
+   const attempts=(job.attempts||0)+1;
+   let patch;
+   try{patch=await submitNotionJob(job,key)}catch{
+    // Same immutable job ID on every retry. The journal, not a local flag, controls creation.
+    patch={status:'notion-pending',syncError:'Verbindung unterbrochen. Derselbe Auftrag wird erneut geprüft.',retryAt:Date.now()+Math.min(600000,15000*2**Math.min(attempts,5))};
+   }
+   await settleNotionJob(job,{...patch,attempts});
+  }
+ }catch{$('notion-sync-info').textContent='Lokale Quittung konnte nicht gespeichert werden. Auftrag bleibt erhalten.'}
+ finally{notionSyncRunning=false;notionControls();await refreshStatus();if(currentView==='browse')renderList();}
+}
+/* END notion outbox */
 
 init();
 </script>
